@@ -118,7 +118,8 @@ main{padding:12px 20px 40px}
 .frame iframe,.frame #yt{position:absolute;inset:0;width:100%;height:100%;border:0}
 .shield{position:absolute;z-index:3;background:transparent}
 .sh-top{top:0;left:0;right:0;height:72px}
-.sh-br{right:0;bottom:0;width:170px;height:60px}
+.sh-br{right:0;bottom:0;width:260px;height:76px}
+.sh-bl{left:0;bottom:0;width:120px;height:76px}
 .paused{position:absolute;inset:0;z-index:4;background:rgba(0,0,0,.82);display:none;place-items:center;align-content:center;gap:18px}
 .paused.on{display:grid}
 .bigplay{width:140px;height:140px;border-radius:50%;background:var(--yel);display:grid;place-items:center}
@@ -129,7 +130,7 @@ main{padding:12px 20px 40px}
   <div class="ptop"><button class="back" id="back">◀ Back</button><div class="ptitle" id="ptitle"></div></div>
   <div class="stage"><div class="frame" id="frame">
     <div id="yt"></div>
-    <div class="shield sh-top"></div><div class="shield sh-br"></div>
+    <div class="shield sh-top"></div><div class="shield sh-br"></div><div class="shield sh-bl"></div>
     <div class="paused" id="oops"><p>Oops! This video won't play.<br>Tap Back and pick another one.</p></div>
     <div class="paused" id="paused"><button class="bigplay" id="resume" aria-label="Play"></button><p>Tap to keep watching</p></div>
   </div></div>
