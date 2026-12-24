@@ -492,8 +492,9 @@ function hShow(){
   $('hText').textContent=`Video ${H.i+1} of ${H.q.length}. Take a screenshot now (top button + volume up), then tap "Got it". ${n} taken so far.`;
   play(v.src+':'+v.id);}
 function startHelper(){
-  H.q=results().filter(v=>!photos.has(v.src+':'+v.id));H.i=0;H.shots=[];
-  if(!H.q.length){$('aMsg').textContent='Every video showing right now already has a picture.';return}
+  const base=[];for(const v of results()){if(v.group)base.push(...all().filter(x=>x.series===v.series).sort((a,b)=>(a.ep||0)-(b.ep||0)));else base.push(v)}
+  H.q=base.filter(v=>(v.src==='yt'||v.src==='dm')&&!photos.has(v.src+':'+v.id));H.i=0;H.shots=[];
+  if(!H.q.length){$('aMsg').textContent='Every YouTube video showing right now already has a picture. (Streaming tiles like Prime and Peacock get pictures with "Add pictures to tiles".)';return}
   H.on=true;$('adminDlg').classList.remove('on');$('player').classList.add('helping');hShow();}
 function endHelper(){H.on=false;$('player').classList.remove('helping');}
 $('aHelper').onclick=startHelper;
