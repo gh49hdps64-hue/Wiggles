@@ -178,8 +178,8 @@ main{padding:12px 20px 40px}
   <label for="aType">Kind</label><select id="aType"></select>
   <label for="aEra">Which Wiggles years?</label><select id="aEra"></select>
   <p class="msg" id="aMsg"></p>
-  <div class="btns"><button class="btn" id="aAdd">Add video</button><button class="btn alt" id="aHideMode">Show "hide" buttons</button><button class="btn alt" id="aPicMode">Add pictures to tiles</button><button class="btn" id="aHelper" style="background:var(--blu)">Screenshot helper</button></div>
-  <p class="small">Screenshot helper: shows each video that has no picture yet, one at a time. Take an iPad screenshot of each, then add them all at once and they're cropped and put on the right tiles. It goes through whatever is on screen now, so pick Emma first if you want her videos done first. Or tap "Add pictures to tiles" to do one tile at a time. Pictures are saved on this iPad only and aren't part of the backup text.</p>
+  <div class="btns"><button class="btn" id="aAdd">Add video</button><button class="btn alt" id="aHideMode">Show "hide" buttons</button><button class="btn alt" id="aPicMode">Add pictures to tiles</button><button class="btn" id="aHelper" style="background:var(--blu)">Screenshot helper</button><button class="btn alt" id="aPicsOut">Save pictures for all devices</button></div>
+  <p class="small">Screenshot helper: shows each video that has no picture yet, one at a time. Take an iPad screenshot of each, then add them all at once and they're cropped and put on the right tiles. It goes through whatever is on screen now, so pick Emma first if you want her videos done first. Or tap "Add pictures to tiles" to do one tile at a time. Pictures are saved on this iPad. To show them on every device, tap "Save pictures for all devices": it saves a file named pics.json (in Files, under Downloads). Put that file in the GitHub repo next to index.html and every device will show them.</p>
   <input type="file" id="picFile" accept="image/*" hidden>
   <label for="aImport">Import a video list (paste JSON, see the format note at the top of index.html)</label>
   <textarea id="aImport" placeholder='[{"url":"https://www.youtube.com/watch?v=…","title":"…","wiggles":["Emma","Lachy"],"type":"song","era":"emma","picture":"https://…"}]'></textarea>
@@ -246,7 +246,9 @@ let edits=store.get('edits',{});
 let custom=store.get('custom',[]).map(v=>v.era==='classic'?{...v,era:'sam'}:v),hidden=new Set(store.get('hidden',[])),favs=new Set(store.get('favs',[]));
 let sel={who:new Set(),type:'long',era:'all',q:''},hideMode=false,picMode=false;
 /* tile pictures the grown-up picks from this iPad, kept in IndexedDB */
-const photos=new Map();let camKey=null;
+const photos=new Map(),sitePics=new Map();let camKey=null;
+const picOf=k=>photos.get(k)||sitePics.get(k);
+async function loadSitePics(){try{const r=await fetch('pics.json',{cache:'no-cache'});if(!r.ok)return;const d=await r.json();for(const k in d)if(typeof d[k]==='string'&&d[k].startsWith('data:image/'))sitePics.set(k,d[k]);draw()}catch(e){}}
 const db=new Promise(res=>{try{const r=indexedDB.open('wtv',1);r.onupgradeneeded=()=>r.result.createObjectStore('pics');r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}});
 async function idb(mode,fn){const d=await db;if(!d)return null;return new Promise(res=>{try{const tx=d.transaction('pics',mode),st=tx.objectStore('pics'),rq=fn(st);tx.oncomplete=()=>res(rq&&rq.result);tx.onerror=()=>res(null)}catch(e){res(null)}})}
 async function loadPhotos(){const d=await db;if(!d)return;await new Promise(res=>{try{const tx=d.transaction('pics','readonly');const cur=tx.objectStore('pics').openCursor();cur.onsuccess=()=>{const c=cur.result;if(c){if(typeof c.value==='string')photos.set(c.key,c.value);c.continue()}};tx.oncomplete=res;tx.onerror=res}catch(e){res()}});draw();}
@@ -324,12 +326,12 @@ function tile(v){
   const ppl=(v.w||[]).map(k=>PK[k]).filter(Boolean).slice(0,4);
   const pic=picFor(v);
   const dots=ppl.map(p=>`<div class="dot" style="background:${p.c}">${esc(p.n[0])}</div>`).join('');
-  const ph=photos.get(key)||safeImg(v.img);
+  const ph=picOf(key)||safeImg(v.img);
   const cam=picMode?`<span class="cam" role="button" data-cam="${esc(key)}">${ph?'Change picture':'Add picture'}</span>${ph?`<span class="cam rm" role="button" data-rmcam="${esc(key)}">Remove</span>`:''}`:'';
   const web=v.src==='web',svc=web?serviceOf(v.id):'';
   if(web&&!svc)return '';
   const open=web?`<a class="tile" href="${esc(v.id)}" data-key="${esc(key)}">`:`<button class="tile" data-key="${esc(key)}">`;
-  return `${open}<div class="art${ph?' photo':''}${ph&&!photos.get(key)&&v.img?' tall':''}" style="background:${BG[v.era]||BG.now}">${ph?`<img src="${ph}" alt=""${!photos.get(key)&&v.img?' class="poster"':''}>`:`<div class="pic" aria-hidden="true">${pic}</div>`}<div class="play"></div><div class="kind">${web?esc(svc):(KIND[v.type]||'Video')}</div>${dots}</div>${cam}<h3>${esc(v.t)}</h3>
+  return `${open}<div class="art${ph?' photo':''}${ph&&!picOf(key)&&v.img?' tall':''}" style="background:${BG[v.era]||BG.now}">${ph?`<img src="${ph}" alt=""${!picOf(key)&&v.img?' class="poster"':''}>`:`<div class="pic" aria-hidden="true">${pic}</div>`}<div class="play"></div><div class="kind">${web?esc(svc):(KIND[v.type]||'Video')}</div>${dots}</div>${cam}<h3>${esc(v.t)}</h3>
   <span class="fav" role="button" data-fav="${esc(key)}" aria-label="Favorite" aria-pressed="${favs.has(key)}">♥</span>${hideMode?`<span class="hide" role="button" data-hide="${esc(key)}">${hidden.has(key)?'Unhide':'Hide'}</span>`:''}${web?'</a>':'</button>'}`;}
 function results(){
   const qs=norm(sel.q).split(/\s+/).filter(t=>t&&!['the','a','and','with','wiggle','wiggles','wiggly'].includes(t));
@@ -493,7 +495,7 @@ function hShow(){
   play(v.src+':'+v.id);}
 function startHelper(){
   const base=[];for(const v of results()){if(v.group)base.push(...all().filter(x=>x.series===v.series).sort((a,b)=>(a.ep||0)-(b.ep||0)));else base.push(v)}
-  H.q=base.filter(v=>(v.src==='yt'||v.src==='dm')&&!photos.has(v.src+':'+v.id));H.i=0;H.shots=[];
+  H.q=base.filter(v=>(v.src==='yt'||v.src==='dm')&&!picOf(v.src+':'+v.id));H.i=0;H.shots=[];
   if(!H.q.length){$('aMsg').textContent='Every YouTube video showing right now already has a picture. (Streaming tiles like Prime and Peacock get pictures with "Add pictures to tiles".)';return}
   H.on=true;$('adminDlg').classList.remove('on');$('player').classList.add('helping');hShow();}
 function endHelper(){H.on=false;$('player').classList.remove('helping');}
@@ -532,7 +534,11 @@ $('picFile').onchange=async()=>{const f=$('picFile').files[0],k=camKey;if(!f||!k
 $('resume').onclick=()=>{if(yt)yt.playVideo();$('paused').classList.remove('on');};
 document.addEventListener('contextmenu',e=>e.preventDefault());
 
-drawWho();drawChips('types',TYPES,sel.type);drawEras();draw();loadPhotos();
+$('aPicsOut').onclick=()=>{const out={};for(const [k,u] of sitePics)out[k]=u;for(const [k,u] of photos)out[k]=u;const n=Object.keys(out).length;
+  if(!n){$('aMsg').textContent='No pictures to save yet.';return}
+  const blob=new Blob([JSON.stringify(out)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='pics.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);
+  $('aMsg').textContent=`Saved ${n} picture${n===1?'':'s'} as pics.json. Put it in the GitHub repo next to index.html.`;};
+drawWho();drawChips('types',TYPES,sel.type);drawEras();draw();loadPhotos();loadSitePics();
 const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';document.body.appendChild(s);
 }
 </script>
