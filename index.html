@@ -110,6 +110,7 @@ main{padding:12px 20px 40px}
 <style>
 #player{position:fixed;inset:0;background:#000;z-index:50;display:none;flex-direction:column}
 #player.on{display:flex}
+.drop{margin:12px 0;padding:16px;border:3px dashed #9aa;border-radius:16px;text-align:center;cursor:pointer;font-size:15px;line-height:1.4}.drop.over{background:#eef6ff;border-color:var(--blu)}
 .helper{display:none;background:#fff;padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
 #player.helping .helper{display:block}
 #player.helping .frame{width:min(100vw,calc((100vh - 230px) * 16 / 9));max-height:calc(100vh - 230px)}
@@ -181,6 +182,7 @@ main{padding:12px 20px 40px}
   <div class="btns"><button class="btn" id="aAdd">Add video</button><button class="btn alt" id="aHideMode">Show "hide" buttons</button><button class="btn alt" id="aPicMode">Add pictures to tiles</button><button class="btn" id="aHelper" style="background:var(--blu)">Screenshot helper</button><button class="btn alt" id="aPicsOut">Save pictures for all devices</button></div>
   <p class="small">Screenshot helper: shows each video that has no picture yet, one at a time. Take an iPad screenshot of each, then add them all at once and they're cropped and put on the right tiles. It goes through whatever is on screen now, so pick Emma first if you want her videos done first. Or tap "Add pictures to tiles" to do one tile at a time. Pictures are saved on this iPad. To show them on every device, tap "Save pictures for all devices": it saves a file named pics.json (in Files, under Downloads). Put that file in the GitHub repo next to index.html and every device will show them.</p>
   <input type="file" id="picFile" accept="image/*" hidden>
+  <div class="drop" id="bulkDrop"><b>Add many pictures at once</b><br>Tap to pick pictures (or drag them here on a computer). Each one goes on the tile whose name matches the file name: the video title (like "Come Dancing Down to Wiggle Town.jpg"), the YouTube video ID, or S4E3 for Ready, Steady, Wiggle! episodes.<input type="file" id="bulkFiles" accept="image/*" multiple hidden></div>
   <label for="aImport">Import a video list (paste JSON, see the format note at the top of index.html)</label>
   <textarea id="aImport" placeholder='[{"url":"https://www.youtube.com/watch?v=…","title":"…","wiggles":["Emma","Lachy"],"type":"song","era":"emma","picture":"https://…"}]'></textarea>
   <div class="btns"><button class="btn" id="aImp">Import list</button><button class="btn alt" id="aExport">Copy the full video list</button></div>
@@ -538,6 +540,33 @@ $('aPicsOut').onclick=()=>{const out={};for(const [k,u] of sitePics)out[k]=u;for
   if(!n){$('aMsg').textContent='No pictures to save yet.';return}
   const blob=new Blob([JSON.stringify(out)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='pics.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);
   $('aMsg').textContent=`Saved ${n} picture${n===1?'':'s'} as pics.json. Put it in the GitHub repo next to index.html.`;};
+/* ---------- bulk pictures matched by file name ---------- */
+const toks=t=>norm(t).split(/\s+/).filter(w=>w&&!['the','a','and','with','wiggles','wiggle','wiggly','episode','peacock','prime','apple','tv','jpg','jpeg','png','webp','heic'].includes(w));
+function matchFile(name){
+  const base=name.replace(/\.[a-z0-9]+$/i,''),list=all();
+  const se=base.match(/s(?:eason)?\s*0*(\d+)\s*[ex_-]\s*(?:p|pisode)?\s*0*(\d+)/i);
+  if(se){const v=list.find(x=>x.series==='rsw'+se[1]&&x.ep===+se[2]);if(v)return v}
+  for(const v of list)if(v.src!=='web'&&v.id.length>=6&&base.includes(v.id))return v;
+  const ft=toks(base);if(!ft.length)return null;const fs=new Set(ft);
+  let best=null,bs=0,second=0;
+  for(const v of list){const vt=[...new Set(toks(v.t.replace(/^Episode \d+:\s*/,'')))];if(!vt.length)continue;
+    const hit=vt.filter(w=>fs.has(w)).length,sc=hit/Math.max(vt.length,fs.size);
+    if(sc>bs){second=bs;bs=sc;best=v}else if(sc>second)second=sc}
+  return bs>=0.6&&bs>second?best:null}
+async function bulkPics(files){
+  files=[...files].filter(f=>/^image\//.test(f.type)||/\.(jpe?g|png|webp|heic|gif)$/i.test(f.name));if(!files.length)return;
+  $('aMsg').textContent=`Adding ${files.length} picture${files.length===1?'':'s'}…`;
+  let ok=0;const miss=[],used=new Map();
+  for(const f of files){const v=matchFile(f.name);if(!v){miss.push(f.name);continue}
+    const k=v.src+':'+v.id;if(used.has(k)){miss.push(f.name+' (same tile as '+used.get(k)+')');continue}
+    try{await savePic(k,await toTile(f));used.set(k,f.name);ok++}catch(e){miss.push(f.name+' (could not read)')}}
+  draw();
+  $('aMsg').textContent=`Added ${ok} picture${ok===1?'':'s'}.`+(miss.length?` Couldn't match ${miss.length}: ${miss.slice(0,12).join(', ')}${miss.length>12?'…':''}. Rename those to the video's title and try again.`:'')+(ok?' Tap "Save pictures for all devices" to put them on every device.':'');}
+$('bulkDrop').onclick=e=>{if(e.target.id!=='bulkFiles'){$('bulkFiles').value='';$('bulkFiles').click()}};
+$('bulkFiles').onchange=()=>bulkPics($('bulkFiles').files);
+['dragover','dragenter'].forEach(t=>$('bulkDrop').addEventListener(t,e=>{e.preventDefault();$('bulkDrop').classList.add('over')}));
+['dragleave','drop'].forEach(t=>$('bulkDrop').addEventListener(t,e=>{e.preventDefault();$('bulkDrop').classList.remove('over')}));
+$('bulkDrop').addEventListener('drop',e=>bulkPics(e.dataTransfer.files));
 drawWho();drawChips('types',TYPES,sel.type);drawEras();draw();loadPhotos();loadSitePics();
 const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';document.body.appendChild(s);
 }
