@@ -179,8 +179,8 @@ main{padding:12px 20px 40px}
   <label for="aType">Kind</label><select id="aType"></select>
   <label for="aEra">Which Wiggles years?</label><select id="aEra"></select>
   <p class="msg" id="aMsg"></p>
-  <div class="btns"><button class="btn" id="aAdd">Add video</button><button class="btn alt" id="aHideMode">Show "hide" buttons</button><button class="btn alt" id="aPicMode">Add pictures to tiles</button><button class="btn" id="aHelper" style="background:var(--blu)">Screenshot helper</button><button class="btn alt" id="aPicsOut">Save pictures for all devices</button></div>
-  <p class="small">Screenshot helper: shows each video that has no picture yet, one at a time. Take an iPad screenshot of each, then add them all at once and they're cropped and put on the right tiles. It goes through whatever is on screen now, so pick Emma first if you want her videos done first. Or tap "Add pictures to tiles" to do one tile at a time. Pictures are saved on this iPad. To show them on every device, tap "Save pictures for all devices": it saves a file named pics.json (in Files, under Downloads). Put that file in the GitHub repo next to index.html and every device will show them.</p>
+  <div class="btns"><button class="btn" id="aAdd">Add video</button><button class="btn alt" id="aHideMode">Show "hide" buttons</button><button class="btn alt" id="aPicMode">Add pictures to tiles</button><button class="btn" id="aHelper" style="background:var(--blu)">Screenshot helper</button><button class="btn alt" id="aPicsOut">Save pictures for all devices</button><button class="btn alt" id="aVidsOut">Save my videos for all devices</button></div>
+  <p class="small">Screenshot helper: shows each video that has no picture yet, one at a time. Take an iPad screenshot of each, then add them all at once and they're cropped and put on the right tiles. It goes through whatever is on screen now, so pick Emma first if you want her videos done first. Or tap "Add pictures to tiles" to do one tile at a time. Pictures are saved on this iPad. To show them on every device, tap "Save pictures for all devices": it saves a file named pics.json (in Files, under Downloads). Put that file in the GitHub repo next to index.html and every device will show them. "Save my videos for all devices" does the same for videos you added, hid or changed here: it saves myvideos.json for the repo. The monthly check never touches either file.</p>
   <input type="file" id="picFile" accept="image/*" hidden>
   <div class="drop" id="bulkDrop"><b>Add many pictures at once</b><br>Tap to pick pictures (or drag them here on a computer). Each one goes on the tile whose name matches the file name: the video title (like "Come Dancing Down to Wiggle Town.jpg"), the YouTube video ID, or S4E3 for Ready, Steady, Wiggle! episodes.<input type="file" id="bulkFiles" accept="image/*" multiple hidden></div>
   <label for="aImport">Import a video list (paste JSON; the format note is in index.html, inside the &lt;script&gt; just above "const BASE=")</label>
@@ -263,7 +263,11 @@ async function toTile(file,rect){const im=await readImg(file);let sx=0,sy=0,sw=i
 async function savePic(k,url){photos.set(k,url);await idb('readwrite',st=>st.put(url,k));}
 const $=i=>document.getElementById(i);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const all=()=>BASE.map(v=>{const e=edits[v.src+':'+v.id];return e?{...v,...e}:v}).concat(custom).filter(v=>!hidden.has(v.src+':'+v.id)||hideMode);
+const site={custom:[],hidden:new Set(),edits:{}};
+const isHidden=k=>hidden.has(k)||site.hidden.has(k);
+const all=()=>{const mine=new Set(custom.map(v=>v.src+':'+v.id));
+  return BASE.map(v=>{const k=v.src+':'+v.id,e={...(site.edits[k]||{}),...(edits[k]||{})};return Object.keys(e).length?{...v,...e}:v})
+   .concat(site.custom.filter(v=>!mine.has(v.src+':'+v.id)),custom).filter(v=>!isHidden(v.src+':'+v.id)||hideMode)};
 
 /* ---------- forgiving search ---------- */
 const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]+/g,' ').trim();
@@ -334,7 +338,7 @@ function tile(v){
   if(web&&!svc)return '';
   const open=web?`<a class="tile" href="${esc(v.id)}" data-key="${esc(key)}">`:`<button class="tile" data-key="${esc(key)}">`;
   return `${open}<div class="art${ph?' photo':''}${ph&&!picOf(key)&&v.img?' tall':''}" style="background:${BG[v.era]||BG.now}">${ph?`<img src="${ph}" alt=""${!picOf(key)&&v.img?' class="poster"':''}>`:`<div class="pic" aria-hidden="true">${pic}</div>`}<div class="play"></div><div class="kind">${web?esc(svc):(KIND[v.type]||'Video')}</div>${dots}</div>${cam}<h3>${esc(v.t)}</h3>
-  <span class="fav" role="button" data-fav="${esc(key)}" aria-label="Favorite" aria-pressed="${favs.has(key)}">♥</span>${hideMode?`<span class="hide" role="button" data-hide="${esc(key)}">${hidden.has(key)?'Unhide':'Hide'}</span>`:''}${web?'</a>':'</button>'}`;}
+  <span class="fav" role="button" data-fav="${esc(key)}" aria-label="Favorite" aria-pressed="${favs.has(key)}">♥</span>${hideMode?`<span class="hide" role="button" data-hide="${esc(key)}">${isHidden(key)?'Unhide':'Hide'}</span>`:''}${web?'</a>':'</button>'}`;}
 function results(){
   const qs=norm(sel.q).split(/\s+/).filter(t=>t&&!['the','a','and','with','wiggle','wiggles','wiggly'].includes(t));
   let list=all().filter(v=>{
@@ -441,10 +445,16 @@ $('aAdd').onclick=()=>{
 $('aPicMode').onclick=()=>{picMode=!picMode;$('aPicMode').textContent=picMode?'Done adding pictures':'Add pictures to tiles';draw();if(picMode)$('adminDlg').classList.remove('on');};
 $('aHideMode').onclick=()=>{hideMode=!hideMode;$('aHideMode').textContent=hideMode?'Stop hiding':'Show "hide" buttons';draw();};
 $('aCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('aData').value);$('aMsg').textContent='Copied.'}catch(e){$('aData').select();$('aMsg').textContent='Select the text and copy it.'}};
+function cleanCustom(a){return (Array.isArray(a)?a:[]).filter(v=>v&&((/^(yt|dm)$/.test(v.src)&&/^[\w-]+$/.test(v.id))||(v.src==='web'&&parseLink(String(v.id))?.src==='web'))&&typeof v.t==='string').map(v=>{const o={src:v.src,id:v.id,t:v.t.slice(0,120),type:KIND[v.type]?v.type:'song',era:BG[v.era]?v.era:'now',w:(v.w||[]).filter(k=>PK[k])};
+  if(typeof v.len==='number'&&v.len>0)o.len=v.len;if(typeof v.series==='string'&&/^[\w-]{1,30}$/.test(v.series)){o.series=v.series;o.sname=String(v.sname||v.series).slice(0,80);o.ep=+v.ep||0}return o})}
+function cleanEdits(e){const o={};if(e&&typeof e==='object')for(const k in e){const x=e[k];if(!x||typeof x!=='object')continue;const y={};
+  if(typeof x.t==='string')y.t=x.t.slice(0,120);if(KIND[x.type])y.type=x.type;if(BG[x.era])y.era=x.era;if(Array.isArray(x.w))y.w=x.w.filter(k=>PK[k]);if(typeof x.len==='number')y.len=x.len;o[k]=y}return o}
+async function loadSiteVids(){try{const r=await fetch('myvideos.json',{cache:'no-cache'});if(!r.ok)return;const d=await r.json();
+  site.custom=cleanCustom(d.custom);site.hidden=new Set((d.hidden||[]).filter(x=>typeof x==='string'));site.edits=cleanEdits(d.edits);drawEras();draw()}catch(e){}}
 $('aLoad').onclick=()=>{try{const d=JSON.parse($('aData').value);
   if(!Array.isArray(d.custom))throw 0;
-  custom=d.custom.filter(v=>v&&((/^(yt|dm)$/.test(v.src)&&/^[\w-]+$/.test(v.id))||(v.src==='web'&&parseLink(String(v.id))?.src==='web'))&&typeof v.t==='string').map(v=>({src:v.src,id:v.id,t:v.t.slice(0,120),type:KIND[v.type]?v.type:'song',era:BG[v.era]?v.era:'now',w:(v.w||[]).filter(k=>PK[k])}));
-  hidden=new Set((d.hidden||[]).filter(x=>typeof x==='string'));if(d.edits&&typeof d.edits==='object')edits=d.edits;save();draw();$('aMsg').textContent='Backup loaded.';}
+  custom=cleanCustom(d.custom);
+  hidden=new Set((d.hidden||[]).filter(x=>typeof x==='string'));if(d.edits&&typeof d.edits==='object')edits=cleanEdits(d.edits);save();draw();$('aMsg').textContent='Backup loaded.';}
   catch(e){$('aMsg').textContent='That backup text is not valid.'}};
 $('aPin').onclick=()=>{store.set('pin',null);try{localStorage.removeItem('wtv_pin')}catch(e){}$('adminDlg').classList.remove('on');askPin(openAdmin);};
 $('aClose').onclick=()=>{$('adminDlg').classList.remove('on');};
@@ -466,11 +476,11 @@ function importList(txt){
     const key=l.src+':'+l.id,img=safeImg(r.img||r.picture||r.image||r.thumbnail||'');
     const t=String(r.t||r.title||'').trim().slice(0,120);
     const type=TYPEMAP[norm(String(r.type||''))],era=ERAMAP[norm(String(r.era||''))];
-    const w=whoKeys(r.w||r.wiggles||r.who);
+    const w=whoKeys(r.w||r.wiggles||r.who);const len=Math.round(+(r.len||r.minutes||0));
     const have=custom.find(v=>v.src===l.src&&v.id===l.id),base=BASE.find(v=>v.src===l.src&&v.id===l.id);
-    if(have){if(t)have.t=t;if(type)have.type=type;if(era)have.era=era;if(w.length)have.w=w;updated++}
-    else if(base){const e=edits[key]||{};if(t)e.t=t;if(type)e.type=type;if(era)e.era=era;if(w.length)e.w=w;edits[key]=e;updated++}
-    else{if(!t){bad++;continue}custom.push({...l,t,type:type||'song',era:era||'now',w});added++}
+    if(have){if(t)have.t=t;if(type)have.type=type;if(era)have.era=era;if(w.length)have.w=w;if(len>0)have.len=len;updated++}
+    else if(base){const e=edits[key]||{};if(t)e.t=t;if(type)e.type=type;if(era)e.era=era;if(w.length)e.w=w;if(len>0)e.len=len;edits[key]=e;updated++}
+    else{if(!t){bad++;continue}custom.push({...l,t,type:type||'song',era:era||'now',w,...(len>0?{len}:{})});added++}
     if(img)pics.push([key,img]);
   }
   return{added,updated,bad,pics};}
@@ -527,7 +537,7 @@ $('grid').onclick=e=>{
   const f=e.target.closest('[data-fav]');if(f){e.preventDefault();const k=f.dataset.fav;favs.has(k)?favs.delete(k):favs.add(k);save();f.setAttribute('aria-pressed',favs.has(k));if(sel.type==='fav')draw();return}
   const cm=e.target.closest('[data-cam]');if(cm){e.preventDefault();camKey=cm.dataset.cam;$('picFile').value='';$('picFile').click();return}
   const rc=e.target.closest('[data-rmcam]');if(rc){e.preventDefault();const k=rc.dataset.rmcam;idb('readwrite',st=>st.delete(k));photos.delete(k);draw();return}
-  const h=e.target.closest('[data-hide]');if(h){e.preventDefault();const k=h.dataset.hide;hidden.has(k)?hidden.delete(k):hidden.add(k);save();draw();return}
+  const h=e.target.closest('[data-hide]');if(h){e.preventDefault();const k=h.dataset.hide;if(isHidden(k)){hidden.delete(k);site.hidden.delete(k)}else hidden.add(k);save();draw();return}
   const g=e.target.closest('[data-series]');if(g){sel.series=g.dataset.series;draw();scrollTo({top:$('grid').offsetTop-140,behavior:'smooth'});return}
   const t=e.target.closest('.tile');if(t&&t.tagName!=='A')play(t.dataset.key);};
 $('sback').onclick=()=>{sel.series=null;draw();};
@@ -536,6 +546,12 @@ $('picFile').onchange=async()=>{const f=$('picFile').files[0],k=camKey;if(!f||!k
 $('resume').onclick=()=>{if(yt)yt.playVideo();$('paused').classList.remove('on');};
 document.addEventListener('contextmenu',e=>e.preventDefault());
 
+function download(name,obj){const blob=new Blob([JSON.stringify(obj)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}
+$('aVidsOut').onclick=()=>{const mine=new Set(custom.map(v=>v.src+':'+v.id));
+  const out={custom:site.custom.filter(v=>!mine.has(v.src+':'+v.id)).concat(custom),hidden:[...new Set([...site.hidden,...hidden])],edits:{...site.edits}};
+  for(const k in edits)out.edits[k]={...(out.edits[k]||{}),...edits[k]};
+  if(!out.custom.length&&!out.hidden.length&&!Object.keys(out.edits).length){$('aMsg').textContent='You have not added, hidden or changed any videos yet.';return}
+  download('myvideos.json',out);$('aMsg').textContent=`Saved ${out.custom.length} added video${out.custom.length===1?'':'s'}${out.hidden.length?` and ${out.hidden.length} hidden`:''} as myvideos.json. Put it in the GitHub repo next to index.html.`;};
 $('aPicsOut').onclick=()=>{const out={};for(const [k,u] of sitePics)out[k]=u;for(const [k,u] of photos)out[k]=u;const n=Object.keys(out).length;
   if(!n){$('aMsg').textContent='No pictures to save yet.';return}
   const blob=new Blob([JSON.stringify(out)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='pics.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);
@@ -567,7 +583,7 @@ $('bulkFiles').onchange=()=>bulkPics($('bulkFiles').files);
 ['dragover','dragenter'].forEach(t=>$('bulkDrop').addEventListener(t,e=>{e.preventDefault();$('bulkDrop').classList.add('over')}));
 ['dragleave','drop'].forEach(t=>$('bulkDrop').addEventListener(t,e=>{e.preventDefault();$('bulkDrop').classList.remove('over')}));
 $('bulkDrop').addEventListener('drop',e=>bulkPics(e.dataTransfer.files));
-drawWho();drawChips('types',TYPES,sel.type);drawEras();draw();loadPhotos();loadSitePics();
+drawWho();drawChips('types',TYPES,sel.type);drawEras();draw();loadPhotos();loadSitePics();loadSiteVids();
 const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';document.body.appendChild(s);
 }
 </script>
