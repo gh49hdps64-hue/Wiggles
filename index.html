@@ -563,13 +563,13 @@ $('aVidsOut').onclick=()=>{const mine=new Set(custom.map(v=>v.src+':'+v.id));
 $('aPicsOut').onclick=async()=>{const all0={};for(const [k,u] of sitePics)all0[k]=u;for(const [k,u] of photos)all0[k]=u;const keys=Object.keys(all0);
   if(!keys.length){$('aMsg').textContent='No pictures to save yet.';return}
   const LIMIT=9e6,files=[];let cur={},size=0,done=0;
-  for(const k of keys){const u=await shrinkPic(all0[k]);done++;if(done%20===0)$('aMsg').textContent=`Getting pictures ready… ${done} of ${keys.length}`;if(!u)continue;
+  let kept=0;for(const k of keys){let u=await shrinkPic(all0[k]);done++;if(done%20===0)$('aMsg').textContent=`Getting pictures ready… ${done} of ${keys.length}`;if(!u){if(typeof all0[k]==='string'&&all0[k].startsWith('data:'))u=all0[k],kept++;else continue}
     if(size+u.length>LIMIT&&size){files.push(cur);cur={};size=0}cur[k]=u;size+=u.length+k.length+6}
   if(size)files.push(cur);
   const names=files.map((_,i)=>i===0?'pics.json':`pics-${i+1}.json`);
   for(let i=0;i<files.length;i++){download(names[i],files[i]);await new Promise(r=>setTimeout(r,900))}
   const n=files.reduce((a,f)=>a+Object.keys(f).length,0);
-  $('aMsg').textContent=`Saved ${n} pictures as ${names.length} file${names.length===1?'':'s'}: ${names.join(', ')} (each under 10 MB). Upload ${names.length===1?'it':'all of them'} to the GitHub repo next to index.html, replacing any old ones. If your browser asks, allow it to download multiple files.`;};
+  $('aMsg').textContent=`Saved ${n} pictures as ${names.length} file${names.length===1?'':'s'}: ${names.join(', ')} (each under 10 MB)${kept?`, ${kept} kept at original size because they couldn't be shrunk`:''}. Upload ${names.length===1?'it':'all of them'} to the GitHub repo next to index.html, replacing any old ones. If your browser asks, allow it to download multiple files.`;};
 /* ---------- bulk pictures matched by file name ---------- */
 const toks=t=>norm(t).split(/\s+/).filter(w=>w&&!['the','a','and','with','wiggles','wiggle','wiggly','episode','peacock','prime','apple','tv','jpg','jpeg','png','webp','heic'].includes(w));
 function matchFile(name){
