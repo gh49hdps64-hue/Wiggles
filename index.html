@@ -182,7 +182,7 @@ main{padding:12px 20px 40px}
   <label for="aEra">Which Wiggles years?</label><select id="aEra"></select>
   <p class="msg" id="aMsg"></p>
   <div class="btns"><button class="btn" id="aAdd">Add video</button><button class="btn alt" id="aHideMode">Show "hide" buttons</button><button class="btn alt" id="aPicMode">Add pictures to tiles</button><button class="btn" id="aHelper" style="background:var(--blu)">Screenshot helper</button><button class="btn alt" id="aPicsOut">Save pictures for all devices</button><button class="btn alt" id="aVidsOut">Save my videos for all devices</button></div>
-  <p class="small">Screenshot helper: shows each video that has no picture yet, one at a time. Take an iPad screenshot of each, then add them all at once and they're cropped and put on the right tiles. It goes through whatever is on screen now, so pick Emma first if you want her videos done first. Or tap "Add pictures to tiles" to do one tile at a time. Pictures are saved on this iPad. To show them on every device, tap "Save pictures for all devices": it saves a file named pics.json (in Files, under Downloads). Put that file in the GitHub repo next to index.html and every device will show them. "Save my videos for all devices" does the same for videos you added, hid or changed here: it saves myvideos.json for the repo. The monthly check never touches either file.</p>
+  <p class="small">Screenshot helper: shows each video that has no picture yet, one at a time. Take an iPad screenshot of each, then add them all at once and they're cropped and put on the right tiles. It goes through whatever is on screen now, so pick Emma first if you want her videos done first. Or tap "Add pictures to tiles" to do one tile at a time. Pictures are saved on this iPad. To show them on every device, tap "Save pictures for all devices": it saves pics.json (plus pics-2.json, pics-3.json… when there are many pictures) to Downloads. Put those files in the GitHub repo next to index.html and every device will show them. "Save my videos for all devices" does the same for videos you added, hid or changed here: it saves myvideos.json for the repo. The monthly check never touches either file.</p>
   <input type="file" id="picFile" accept="image/*" hidden>
   <div class="drop" id="bulkDrop"><b>Add many pictures at once</b><br>Tap to pick pictures (or drag them here on a computer). Each one goes on the tile whose name matches the file name: the video title (like "Come Dancing Down to Wiggle Town.jpg"), the YouTube video ID, or S4E3 for Ready, Steady, Wiggle! episodes.<input type="file" id="bulkFiles" accept="image/*" multiple hidden></div>
   <label for="aImport">Import a video list (paste JSON; the format note is in index.html, inside the &lt;script&gt; just above "const BASE=")</label>
@@ -255,7 +255,8 @@ let sel={who:new Set(),type:'long',era:'all',q:''},hideMode=false,picMode=false;
 /* tile pictures the grown-up picks from this iPad, kept in IndexedDB */
 const photos=new Map(),sitePics=new Map();let camKey=null;
 const picOf=k=>photos.get(k)||sitePics.get(k);
-async function loadSitePics(){try{const r=await fetch('pics.json',{cache:'no-cache'});if(!r.ok)return;const d=await r.json();for(const k in d)if(typeof d[k]==='string'&&d[k].startsWith('data:image/'))sitePics.set(k,d[k]);draw()}catch(e){}}
+async function loadSitePics(){for(let i=1;i<=30;i++){try{const r=await fetch(i===1?'pics.json':`pics-${i}.json`,{cache:'no-cache'});if(!r.ok)break;const d=await r.json();for(const k in d)if(typeof d[k]==='string'&&d[k].startsWith('data:image/'))sitePics.set(k,d[k]);draw()}catch(e){break}}}
+function shrinkPic(u){return new Promise(res=>{if(!u.startsWith('data:image/')){res(null);return}const im=new Image();im.onload=()=>{const W=480,H=300,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d'),r=Math.max(W/im.width,H/im.height),w=im.width*r,h=im.height*r;x.drawImage(im,(W-w)/2,(H-h)/2,w,h);res(c.toDataURL('image/jpeg',0.7))};im.onerror=()=>res(null);im.src=u})}
 const db=new Promise(res=>{try{const r=indexedDB.open('wtv',1);r.onupgradeneeded=()=>r.result.createObjectStore('pics');r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}});
 async function idb(mode,fn){const d=await db;if(!d)return null;return new Promise(res=>{try{const tx=d.transaction('pics',mode),st=tx.objectStore('pics'),rq=fn(st);tx.oncomplete=()=>res(rq&&rq.result);tx.onerror=()=>res(null)}catch(e){res(null)}})}
 async function loadPhotos(){const d=await db;if(!d)return;await new Promise(res=>{try{const tx=d.transaction('pics','readonly');const cur=tx.objectStore('pics').openCursor();cur.onsuccess=()=>{const c=cur.result;if(c){if(typeof c.value==='string')photos.set(c.key,c.value);c.continue()}};tx.oncomplete=res;tx.onerror=res}catch(e){res()}});draw();}
@@ -559,10 +560,16 @@ $('aVidsOut').onclick=()=>{const mine=new Set(custom.map(v=>v.src+':'+v.id));
   for(const k in edits)out.edits[k]={...(out.edits[k]||{}),...edits[k]};
   if(!out.custom.length&&!out.hidden.length&&!Object.keys(out.edits).length){$('aMsg').textContent='You have not added, hidden or changed any videos yet.';return}
   download('myvideos.json',out);$('aMsg').textContent=`Saved ${out.custom.length} added video${out.custom.length===1?'':'s'}${out.hidden.length?` and ${out.hidden.length} hidden`:''} as myvideos.json. Put it in the GitHub repo next to index.html.`;};
-$('aPicsOut').onclick=()=>{const out={};for(const [k,u] of sitePics)out[k]=u;for(const [k,u] of photos)out[k]=u;const n=Object.keys(out).length;
-  if(!n){$('aMsg').textContent='No pictures to save yet.';return}
-  const blob=new Blob([JSON.stringify(out)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='pics.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);
-  $('aMsg').textContent=`Saved ${n} picture${n===1?'':'s'} as pics.json. Put it in the GitHub repo next to index.html.`;};
+$('aPicsOut').onclick=async()=>{const all0={};for(const [k,u] of sitePics)all0[k]=u;for(const [k,u] of photos)all0[k]=u;const keys=Object.keys(all0);
+  if(!keys.length){$('aMsg').textContent='No pictures to save yet.';return}
+  const LIMIT=9e6,files=[];let cur={},size=0,done=0;
+  for(const k of keys){const u=await shrinkPic(all0[k]);done++;if(done%20===0)$('aMsg').textContent=`Getting pictures ready… ${done} of ${keys.length}`;if(!u)continue;
+    if(size+u.length>LIMIT&&size){files.push(cur);cur={};size=0}cur[k]=u;size+=u.length+k.length+6}
+  if(size)files.push(cur);
+  const names=files.map((_,i)=>i===0?'pics.json':`pics-${i+1}.json`);
+  for(let i=0;i<files.length;i++){download(names[i],files[i]);await new Promise(r=>setTimeout(r,900))}
+  const n=files.reduce((a,f)=>a+Object.keys(f).length,0);
+  $('aMsg').textContent=`Saved ${n} pictures as ${names.length} file${names.length===1?'':'s'}: ${names.join(', ')} (each under 10 MB). Upload ${names.length===1?'it':'all of them'} to the GitHub repo next to index.html, replacing any old ones. If your browser asks, allow it to download multiple files.`;};
 /* ---------- bulk pictures matched by file name ---------- */
 const toks=t=>norm(t).split(/\s+/).filter(w=>w&&!['the','a','and','with','wiggles','wiggle','wiggly','episode','peacock','prime','apple','tv','jpg','jpeg','png','webp','heic'].includes(w));
 function matchFile(name){
