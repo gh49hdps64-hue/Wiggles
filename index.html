@@ -34,7 +34,7 @@ header{position:sticky;top:0;z-index:50;background:var(--yel);padding:10px 16px 
 @keyframes pulse{50%{transform:scale(1.06)}}
 #reset .x{font-size:28px;line-height:1}
 @media (max-width:1000px){.logo>span{display:none}.search{flex-basis:200px}.qbtn{font-size:20px;padding:4px 14px 4px 8px}}
-@media (max-width:600px){.search{flex-basis:100%;order:5}}
+
 .logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:30px;line-height:1;letter-spacing:.5px}
 .logo b{color:var(--red)}.logo i{font-style:normal;color:var(--blu)}
 .stripes{display:flex;gap:4px}.stripes span{width:12px;height:34px;border-radius:6px}
@@ -628,5 +628,31 @@ drawWho();drawChips('types',TYPES,sel.type);drawEras();draw();loadPhotos();loadS
 const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';document.body.appendChild(s);
 }
 </script>
+<style>@media (max-width:600px){
+html body header{padding:8px 10px 10px;gap:8px}
+html body .stripes span{width:9px;height:26px}
+html body .qbtn{min-height:46px;font-size:17px;padding:2px 12px 2px 4px;border-width:3px;gap:6px}
+html body .qbtn .face{width:34px!important;height:34px!important;font-size:18px}
+html body .qbtn .face svg{width:20px;top:-7px!important}
+html body #reset{margin-left:auto;padding:2px 14px}
+html body #reset .x{font-size:22px}
+html body .search{flex-basis:100%;order:5;border-width:3px;padding:2px 4px 2px 14px}
+html body .search input{font-size:18px;padding:6px 0}
+html body .search button{width:38px;height:38px;font-size:20px}
+html body .hint{order:6;font-size:15px}
+html body .bar{padding:10px 12px 2px}
+html body .bar h2{font-size:17px}
+html body .who{width:76px}
+html body .who .face{width:58px!important;height:58px!important;font-size:26px}
+html body .who span{font-size:15px}
+html body .chip{min-height:42px;font-size:16px;padding:4px 14px;border-width:3px}
+html body .tabs{flex-wrap:nowrap}
+html body .tabs .chip{flex:1;min-height:48px;font-size:15px;padding:4px 6px;border-radius:14px}
+html body main{padding:8px 12px 30px}
+html body .grid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+html body #eras{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}html body #eras .chip{flex:none}
+html body .tabs .chip{line-height:1.15}
+html body .tile h3{font-size:16px;margin:8px 52px 10px 10px}html body .tile .fav{transform:scale(.8);transform-origin:bottom right}
+}</style>
 </body>
 </html>
