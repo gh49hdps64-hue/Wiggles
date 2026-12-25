@@ -142,6 +142,25 @@ main{padding:12px 20px 40px}
 .sh-top{top:0;left:0;right:0;height:72px}
 .sh-br{right:0;bottom:0;width:260px;height:76px}
 .sh-bl{left:0;bottom:0;width:120px;height:76px}
+/* full screen: the yellow bar goes away, a faint back arrow stays */
+#player.full .ptop{display:none}
+#player.full .frame{width:min(100vw,calc(100vh * 16 / 9));max-height:100vh}
+.miniback{display:none;position:absolute;z-index:6;left:calc(12px + env(safe-area-inset-left));top:calc(12px + env(safe-area-inset-top));width:60px;height:60px;border-radius:50%;background:var(--ink);color:#fff;border:3px solid #fff;font-size:24px;opacity:.5}
+#player.full .miniback{display:block}
+.fsbtn{position:absolute;z-index:6;right:calc(14px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));width:68px;height:68px;border-radius:50%;background:var(--yel);border:4px solid var(--ink);display:grid;place-items:center}
+#player.full .fsbtn,#player.helping .fsbtn{display:none}
+/* loading screen */
+.loading{position:absolute;inset:0;z-index:4;background:#1b1630;display:none;place-items:center;align-content:center;gap:20px;color:#fff}
+.loading.on{display:grid}
+.loading img{width:min(48%,460px);aspect-ratio:8/5;border-radius:20px;border:5px solid var(--yel);object-fit:cover}
+.loading img[hidden]{display:none}
+.loading p{margin:0;font-weight:800;font-size:34px;line-height:1}
+.ltrack{width:min(70%,520px);height:30px;border-radius:20px;background:rgba(255,255,255,.2);border:4px solid #fff;overflow:hidden}
+.lfill{height:100%;width:0;border-radius:14px;background:var(--yel);transition:width .3s linear}
+.ldots{display:flex;gap:12px}.ldots i{width:20px;height:20px;border-radius:50%;animation:ldot 1s ease-in-out infinite}
+.ldots i:nth-child(2){animation-delay:.15s}.ldots i:nth-child(3){animation-delay:.3s}.ldots i:nth-child(4){animation-delay:.45s}
+@media (max-width:600px),(max-height:500px){.loading{gap:9px}.loading img{width:32%;border-width:3px}.loading p{font-size:22px}.ltrack{height:20px;border-width:3px}.ldots i{width:12px;height:12px}}
+@keyframes ldot{50%{transform:translateY(-12px)}}
 .paused{position:absolute;inset:0;z-index:4;background:rgba(0,0,0,.82);display:none;place-items:center;align-content:center;gap:18px}
 .paused.on{display:grid}
 .bigplay{width:140px;height:140px;border-radius:50%;background:var(--yel);display:grid;place-items:center}
@@ -153,9 +172,13 @@ main{padding:12px 20px 40px}
   <div class="stage"><div class="frame" id="frame">
     <div id="yt"></div>
     <div class="shield sh-top"></div><div class="shield sh-br"></div><div class="shield sh-bl"></div>
+    <div class="loading" id="loading" role="status"><img id="lPic" alt="" hidden><div class="ldots"><i style="background:var(--red)"></i><i style="background:var(--yel)"></i><i style="background:var(--pur)"></i><i style="background:var(--blu)"></i></div><p>Loading…</p><div class="ltrack"><div class="lfill" id="lFill"></div></div></div>
     <div class="paused" id="oops"><p>Oops! This video won't play.<br>Tap Back and pick another one.</p></div>
     <div class="paused" id="paused"><button class="bigplay" id="resume" aria-label="Play"></button><p>Tap to keep watching</p></div>
-  </div></div>
+  </div>
+    <button class="miniback" id="miniback" aria-label="Back">◀</button>
+    <button class="fsbtn" id="fsbtn" aria-label="Full screen"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="#1b1630" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H3v6M15 3h6v6M9 21H3v-6M15 21h6v-6"/></svg></button>
+  </div>
   <div class="helper" id="helper">
     <p id="hText"></p>
     <div class="btns"><button class="btn" id="hNext">Got it, next ▶</button><button class="btn alt" id="hSkip">Skip</button><button class="btn" id="hAdd" style="background:var(--blu)">Add my screenshots</button></div>
@@ -402,6 +425,35 @@ function save(){store.set('edits',edits);store.set('custom',custom);store.set('h
 
 /* ---------- player ---------- */
 let yt=null,ytReady=false,pending=null;
+/* Full screen: the yellow bar hides BAR_MS after the picture starts moving. Tapping the top of the video, or pausing, brings it back. */
+const BAR_MS=4000,LOAD_MS=12000,LOAD_MAX=16000;
+let barT=null;
+function setFull(on){clearTimeout(barT);on=on&&!H.on;$('player').classList.toggle('full',on);document.querySelector('meta[name=theme-color]').content=on?'#000000':'#ffd400';}
+function hideBarSoon(ms){clearTimeout(barT);barT=setTimeout(()=>{if($('player').classList.contains('on')&&!$('paused').classList.contains('on'))setFull(true)},ms||BAR_MS);}
+/* Loading screen, in two parts: 'get' covers the player until YouTube is ready for his tap,
+   'start' covers the black wait after the tap until the picture really moves (gives up after LOAD_MAX so a stuck video isn't hidden). */
+const L={mode:'',t0:0,last:-1,seen:0,iv:null};
+const ytSay=f=>{try{return yt&&yt[f]?yt[f]():undefined}catch(e){}};
+function loadShow(mode){L.mode=mode;L.t0=Date.now();L.last=-1;
+  const v=all().find(x=>x.src+':'+x.id===curKey),pic=v&&(picOf(curKey)||v.img);$('lPic').hidden=!pic;if(pic)$('lPic').src=pic;
+  $('lFill').style.width='0%';$('loading').classList.toggle('on',!H.on);clearInterval(L.iv);L.iv=setInterval(loadTick,250);}
+function loadHide(){L.mode='';$('loading').classList.remove('on');clearInterval(L.iv);}
+function loadReady(){ /* YouTube is showing its play button: wait for the tap */
+  if(L.mode!=='get')return;loadHide();L.mode='tap';L.seen=Date.now();L.iv=setInterval(loadTick,250);}
+function loadStart(){if(L.mode==='get'||L.mode==='tap')loadShow('start');}
+function loadTick(){
+  if(L.mode==='tap'){if(document.activeElement&&document.activeElement===$('yt')&&document.activeElement.tagName==='IFRAME')loadStart();return}
+  const ms=Date.now()-L.t0;$('lFill').style.width=Math.min(95,ms/LOAD_MS*90)+'%';
+  if(L.mode==='start'){const t=ytSay('getCurrentTime')||0;
+    if(ytSay('getPlayerState')===1){if(L.last>=0&&t>L.last&&t>.2){loadHide();hideBarSoon();return}L.last=t;}}
+  if(ms>LOAD_MAX){if(L.mode==='get'){loadReady();return}loadHide();hideBarSoon();}}
+function loadState(d){
+  if(d===5)loadReady();
+  else if(d===3||d===1)loadStart();
+  else if(d===-1&&L.mode==='tap'&&Date.now()-L.seen>900)loadStart(); /* an early -1 is just the player settling */
+  if(d===2||d===0){if(L.mode!=='get')loadHide();}
+  if(d===2)setFull(false);
+  if(d===1&&!L.mode)hideBarSoon();}
 window.onYouTubeIframeAPIReady=()=>{ytReady=true;if(pending){const p=pending;pending=null;openYT(p)}};
 function openYT(v){
   if(!ytReady){pending=v;return}
@@ -409,10 +461,11 @@ function openYT(v){
   if(yt){yt.cueVideoById(v.id);return}
   yt=new YT.Player(host,{host:'https://www.youtube-nocookie.com',videoId:v.id,
     playerVars:{autoplay:0,rel:0,modestbranding:1,playsinline:1,fs:0,iv_load_policy:3,disablekb:1,cc_load_policy:0,origin:location.origin},
-    events:{onStateChange:e=>{
+    events:{onReady:()=>loadReady(),onStateChange:e=>{
+      loadState(e.data);
       if(e.data===0&&!H.on){const n=nextEp();if(n)play(n,true);else closePlayer();}
       $('paused').classList.toggle('on',e.data===2);},
-      onError:()=>{$('oops').classList.add('on')}}});}
+      onError:()=>{loadHide();setFull(false);$('oops').classList.add('on')}}});}
 function openDM(v){
   $('yt').innerHTML=`<iframe allow="autoplay; encrypted-media" src="https://www.dailymotion.com/embed/video/${encodeURIComponent(v.id)}?autoplay=1&queue-enable=false&queue-autoplay-next=false&sharing-enable=false&ui-start-screen-info=false&ui-logo=false&endscreen-enable=false"></iframe>`;}
 let curKey=null;
@@ -420,12 +473,15 @@ function nextEp(){const v=all().find(x=>x.src+':'+x.id===curKey);if(!v||!v.serie
   const n=all().filter(x=>x.series===v.series&&(x.ep||0)>(v.ep||0)).sort((a,b)=>a.ep-b.ep)[0];return n?n.src+':'+n.id:null}
 function play(key,auto){
   const v=all().find(x=>x.src+':'+x.id===key);if(!v)return;curKey=key;
-  if(auto&&yt&&v.src==='yt'){$('ptitle').textContent=v.t;yt.loadVideoById(v.id);return}
+  if(auto&&yt&&v.src==='yt'){$('ptitle').textContent=v.t;loadShow('start');yt.loadVideoById(v.id);return}
   $('ptitle').textContent=v.t;$('paused').classList.remove('on');$('oops').classList.remove('on');
-  $('player').classList.add('on');
+  $('player').classList.add('on');setFull(false);
+  if(document.activeElement&&document.activeElement.tagName==='IFRAME')document.activeElement.blur();
+  if(v.src==='dm'){loadHide();hideBarSoon(8000);}else loadShow('get');
   if(v.src==='dm'){if(yt){try{yt.destroy()}catch(e){}yt=null;}openDM(v);}
   else{if(!yt&&$('yt').tagName!=='DIV'){} if(!yt)$('yt').innerHTML='';openYT(v);}}
 function closePlayer(){
+  loadHide();setFull(false);
   $('player').classList.remove('on');$('paused').classList.remove('on');
   if(yt){try{yt.stopVideo()}catch(e){}}
   const f=$('yt');if(!yt)f.innerHTML='';}
@@ -578,7 +634,11 @@ $('grid').onclick=e=>{
   const g=e.target.closest('[data-series]');if(g){const sid=g.dataset.series;clearFilters();sel.series=sid;drawWho();drawEras();draw();scrollTo({top:$('grid').offsetTop-$('logo').closest('header').offsetHeight-60,behavior:'smooth'});return}
   const t=e.target.closest('.tile');if(t&&t.tagName!=='A')play(t.dataset.key);};
 $('sback').onclick=()=>{sel.series=null;draw();};
-$('back').onclick=()=>{if(H.on)endHelper();closePlayer();};
+$('back').onclick=$('miniback').onclick=()=>{if(H.on)endHelper();closePlayer();};
+$('fsbtn').onclick=()=>setFull(true);
+const showBar=()=>{setFull(false);if(ytSay('getPlayerState')===1)hideBarSoon();else if(!yt)hideBarSoon(8000);};
+document.querySelector('.sh-top').onclick=showBar;
+document.querySelector('.stage').onclick=e=>{if(e.target===e.currentTarget)showBar();}; /* black edges around the video */
 $('picFile').onchange=async()=>{const f=$('picFile').files[0],k=camKey;if(!f||!k)return;try{await savePic(k,await toTile(f,null));draw();}catch(e){alert('Sorry, that picture could not be used.')}};
 $('resume').onclick=()=>{if(yt)yt.playVideo();$('paused').classList.remove('on');};
 document.addEventListener('contextmenu',e=>e.preventDefault());
