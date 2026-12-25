@@ -89,13 +89,14 @@ main{padding:12px 20px 40px}
 .grid{align-items:start;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px}
 .tile{color:inherit;text-decoration:none;position:relative;text-align:left;background:var(--card);border-radius:24px;overflow:hidden;box-shadow:0 4px 0 rgba(0,0,0,.18);display:flex;flex-direction:column;padding:0}
 .tile:active{transform:translateY(3px);box-shadow:none}
-.art{aspect-ratio:16/10;position:relative;display:flex;align-items:flex-end;justify-content:center;gap:6px;padding:12px;overflow:hidden}
+.art{aspect-ratio:16/9;position:relative;display:flex;align-items:flex-end;justify-content:center;gap:6px;padding:12px;overflow:hidden}
 .art .dot{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;font-size:19px;border:3px solid #fff;flex:none}
 .art .pic{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);font-size:58px;line-height:1;filter:drop-shadow(0 3px 0 rgba(0,0,0,.18))}
 .art{justify-content:flex-start!important}
-.art .play{position:absolute;top:12px;left:12px;width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,.92);display:grid;place-items:center}
-.art .play::after{content:"";border-left:18px solid var(--ink);border-top:11px solid transparent;border-bottom:11px solid transparent;margin-left:5px}
-.art .kind{position:absolute;top:14px;right:12px;background:var(--ink);color:#fff;font-weight:800;font-size:15px;border-radius:20px;padding:2px 12px}
+.art .play{position:absolute;top:8px;left:8px;width:32px;height:32px;opacity:.9;border-radius:50%;background:rgba(255,255,255,.92);display:grid;place-items:center}
+.art .play::after{content:"";border-left:12px solid var(--ink);border-top:7px solid transparent;border-bottom:7px solid transparent;margin-left:3px}
+.art .kind{position:absolute;top:9px;right:8px;background:rgba(27,22,48,.8);color:#fff;font-weight:700;font-size:12px;border-radius:12px;padding:1px 8px}
+.art .dot{display:none!important}
 .tile.series{box-shadow:6px 6px 0 #fff,9px 9px 0 rgba(0,0,0,.18)}
 .sback{display:none;margin:0 0 12px;background:var(--ink);color:#fff;font-weight:800;font-size:22px;border-radius:30px;padding:8px 24px;min-height:56px}
 .sback.on{display:inline-block}
@@ -104,7 +105,7 @@ main{padding:12px 20px 40px}
 .fav[aria-pressed=true]{color:var(--red)}
 .empty{font-size:24px;font-weight:800;text-align:center;padding:40px 10px}
 .art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.art img.poster{object-fit:contain;z-index:1}
+.art img.poster{object-fit:cover;object-position:center 25%;z-index:1}
 .art img.backdrop{object-fit:cover;filter:blur(14px) brightness(.85);transform:scale(1.15)}
 .art .play,.art .kind,.art .dot{z-index:2}
 .art .dot{position:relative}
@@ -270,8 +271,9 @@ let sel={who:new Set(),type:'long',era:'all',q:''},hideMode=false,picMode=false;
 /* tile pictures the grown-up picks from this iPad, kept in IndexedDB */
 const photos=new Map(),sitePics=new Map();let camKey=null;
 const picOf=k=>photos.get(k)||sitePics.get(k);
-async function loadSitePics(){for(let i=1;i<=30;i++){try{const r=await fetch(i===1?'pics.json':`pics-${i}.json`,{cache:'no-cache'});if(!r.ok)break;const d=await r.json();for(const k in d)if(typeof d[k]==='string'&&d[k].startsWith('data:image/'))sitePics.set(k,d[k]);draw()}catch(e){break}}}
-function shrinkPic(u){return new Promise(res=>{if(!u.startsWith('data:image/')){res(null);return}const im=new Image();im.onload=()=>{const W=480,H=300,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d'),r=Math.max(W/im.width,H/im.height),w=im.width*r,h=im.height*r;x.drawImage(im,(W-w)/2,(H-h)/2,w,h);res(c.toDataURL('image/jpeg',0.7))};im.onerror=()=>res(null);im.src=u})}
+async function loadSitePics(){const one=async i=>{for(let tries=0;tries<3;tries++){try{const r=await fetch(i===1?'pics.json':`pics-${i}.json`,{cache:'no-cache'});if(r.status===404)return false;if(!r.ok)throw 0;const d=await r.json();for(const k in d)if(typeof d[k]==='string'&&d[k].startsWith('data:image/'))sitePics.set(k,d[k]);draw();return true}catch(e){await new Promise(z=>setTimeout(z,1500*(tries+1)))}}return true};
+  await Promise.all(Array.from({length:8},(_,i)=>one(i+1)));}
+function shrinkPic(u){return new Promise(res=>{if(!u.startsWith('data:image/')){res(null);return}const im=new Image();im.onload=()=>{const W=480,H=270,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d'),r=Math.max(W/im.width,H/im.height),w=im.width*r,h=im.height*r;x.drawImage(im,(W-w)/2,(H-h)/2,w,h);res(c.toDataURL('image/jpeg',0.7))};im.onerror=()=>res(null);im.src=u})}
 const db=new Promise(res=>{try{const r=indexedDB.open('wtv',1);r.onupgradeneeded=()=>r.result.createObjectStore('pics');r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}});
 async function idb(mode,fn){const d=await db;if(!d)return null;return new Promise(res=>{try{const tx=d.transaction('pics',mode),st=tx.objectStore('pics'),rq=fn(st);tx.oncomplete=()=>res(rq&&rq.result);tx.onerror=()=>res(null)}catch(e){res(null)}})}
 async function loadPhotos(){const d=await db;if(!d)return;await new Promise(res=>{try{const tx=d.transaction('pics','readonly');const cur=tx.objectStore('pics').openCursor();cur.onsuccess=()=>{const c=cur.result;if(c){if(typeof c.value==='string')photos.set(c.key,c.value);c.continue()}};tx.oncomplete=res;tx.onerror=res}catch(e){res()}});draw();}
