@@ -332,7 +332,9 @@ const PICS=[
 function picFor(v){const t=v.t.toLowerCase().replace(/[^a-z0-9 ]+/g,' ');for(const [re,e] of PICS)if(re.test(t))return e;return {episode:'📺',concert:'🎸',compilation:'🎶',clip:'🎬'}[v.type]||'🎵';}
 function tile(v){
   if(v.group){const ppl=(v.w||[]).map(k=>PK[k]).filter(Boolean).slice(0,4);
-    return `<button class="tile series" data-series="${esc(v.series)}"><div class="art" style="background:${BG[v.era]||BG.now}"><div class="pic" aria-hidden="true">📺</div><div class="kind">${v.n} episodes</div>${ppl.map(p=>`<div class="dot" style="background:${p.c}">${esc(p.n[0])}</div>`).join('')}</div><h3>${esc(v.t)}</h3></button>`;}
+    const gk='series:'+v.series,gph=picOf(gk);
+    const gcam=picMode?`<span class="cam" role="button" data-cam="${esc(gk)}">${gph?'Change cover':'Add cover'}</span>${photos.get(gk)?`<span class="cam rm" role="button" data-rmcam="${esc(gk)}">Remove</span>`:''}`:'';
+    return `<button class="tile series" data-series="${esc(v.series)}"><div class="art${gph?' photo':''}" style="background:${BG[v.era]||BG.now}">${gph?`<img src="${gph}" alt="">`:`<div class="pic" aria-hidden="true">📺</div>`}<div class="kind">${v.n} episodes</div>${ppl.map(p=>`<div class="dot" style="background:${p.c}">${esc(p.n[0])}</div>`).join('')}</div>${gcam}<h3>${esc(v.t)}</h3></button>`;}
   const key=v.src+':'+v.id;
   const ppl=(v.w||[]).map(k=>PK[k]).filter(Boolean).slice(0,4);
   const pic=picFor(v);
@@ -568,6 +570,7 @@ function matchFile(name){
   const se=base.match(/s(?:eason)?\s*0*(\d+)\s*[ex_-]\s*(?:p|pisode)?\s*0*(\d+)/i);
   if(se){const v=list.find(x=>x.series==='rsw'+se[1]&&x.ep===+se[2]);if(v)return v}
   for(const v of list)if(v.src!=='web'&&v.id.length>=6&&base.includes(v.id))return v;
+  {const nb0=norm(base).replace(/\s+/g,' ').trim();const sv=list.find(x=>x.series&&(nb0===norm(x.sname||'').replace(/\s+/g,' ').trim()||nb0==='cover '+x.series||nb0===x.series+' cover'));if(sv)return{src:'series',id:sv.series};}
   const nb=norm(base).replace(/\s+/g,' ').trim(),ex=list.filter(v=>norm(v.t).replace(/\s+/g,' ').trim()===nb);
   if(ex.length===1)return ex[0];if(ex.length>1)return null;
   const ft=toks(base);if(!ft.length)return null;const fs=new Set(ft);
