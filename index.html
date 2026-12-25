@@ -426,15 +426,15 @@ function save(){store.set('edits',edits);store.set('custom',custom);store.set('h
 /* ---------- player ---------- */
 let yt=null,ytReady=false,pending=null;
 /* Full screen: the yellow bar hides BAR_MS after the picture starts moving. Tapping the top of the video, or pausing, brings it back. */
-const BAR_MS=4000,LOAD_MS=12000,LOAD_MAX=16000;
+const BAR_MS=4000,LOAD_MS=15000,LOAD_MAX=20000; /* loading screen always stays LOAD_MS after the tap: YouTube says 'playing' a few seconds before the picture shows */
 let barT=null;
 function setFull(on){clearTimeout(barT);on=on&&!H.on;$('player').classList.toggle('full',on);document.querySelector('meta[name=theme-color]').content=on?'#000000':'#ffd400';}
 function hideBarSoon(ms){clearTimeout(barT);barT=setTimeout(()=>{if($('player').classList.contains('on')&&!$('paused').classList.contains('on'))setFull(true)},ms||BAR_MS);}
 /* Loading screen, in two parts: 'get' covers the player until YouTube is ready for his tap,
    'start' covers the black wait after the tap until the picture really moves (gives up after LOAD_MAX so a stuck video isn't hidden). */
-const L={mode:'',t0:0,last:-1,seen:0,iv:null};
+const L={mode:'',t0:0,last:-1,moved:false,seen:0,iv:null};
 const ytSay=f=>{try{return yt&&yt[f]?yt[f]():undefined}catch(e){}};
-function loadShow(mode){L.mode=mode;L.t0=Date.now();L.last=-1;
+function loadShow(mode){L.mode=mode;L.t0=Date.now();L.last=-1;L.moved=false;
   const v=all().find(x=>x.src+':'+x.id===curKey),pic=v&&(picOf(curKey)||v.img);$('lPic').hidden=!pic;if(pic)$('lPic').src=pic;
   $('lFill').style.width='0%';$('loading').classList.toggle('on',!H.on);clearInterval(L.iv);L.iv=setInterval(loadTick,250);}
 function loadHide(){L.mode='';$('loading').classList.remove('on');clearInterval(L.iv);}
@@ -443,9 +443,10 @@ function loadReady(){ /* YouTube is showing its play button: wait for the tap */
 function loadStart(){if(L.mode==='get'||L.mode==='tap')loadShow('start');}
 function loadTick(){
   if(L.mode==='tap'){if(document.activeElement&&document.activeElement===$('yt')&&document.activeElement.tagName==='IFRAME')loadStart();return}
-  const ms=Date.now()-L.t0;$('lFill').style.width=Math.min(95,ms/LOAD_MS*90)+'%';
+  const ms=Date.now()-L.t0;$('lFill').style.width=Math.min(97,ms/LOAD_MS*97)+'%';
   if(L.mode==='start'){const t=ytSay('getCurrentTime')||0;
-    if(ytSay('getPlayerState')===1){if(L.last>=0&&t>L.last&&t>.2){loadHide();hideBarSoon();return}L.last=t;}}
+    if(ytSay('getPlayerState')===1){if(L.last>=0&&t>L.last&&t>.2)L.moved=true;L.last=t;}
+    if(L.moved&&ms>=LOAD_MS){loadHide();hideBarSoon();return}}
   if(ms>LOAD_MAX){if(L.mode==='get'){loadReady();return}loadHide();hideBarSoon();}}
 function loadState(d){
   if(d===5)loadReady();
