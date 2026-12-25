@@ -574,9 +574,10 @@ $('aPicsOut').onclick=async()=>{const all0={};for(const [k,u] of sitePics)all0[k
 const toks=t=>norm(t).split(/\s+/).filter(w=>w&&!['the','a','and','with','wiggles','wiggle','wiggly','episode','peacock','prime','apple','tv','jpg','jpeg','png','webp','heic'].includes(w));
 function matchFile(name){
   const base=name.replace(/\.[a-z0-9]+$/i,''),list=all();
+  for(const v of list)if(v.src!=='web'&&v.id.length>=6&&base.includes(v.id))return v;
+  for(const v of list)if(v.src==='web'){const seg=(v.id.split('?')[0].split('/').filter(Boolean).pop()||'');if(seg.length>=6&&base.includes(seg))return v}
   const se=base.match(/s(?:eason)?\s*0*(\d+)\s*[ex_-]\s*(?:p|pisode)?\s*0*(\d+)/i);
   if(se){const v=list.find(x=>x.series==='rsw'+se[1]&&x.ep===+se[2]);if(v)return v}
-  for(const v of list)if(v.src!=='web'&&v.id.length>=6&&base.includes(v.id))return v;
   {const nb0=norm(base).replace(/\s+/g,' ').trim();const sv=list.find(x=>x.series&&(nb0===norm(x.sname||'').replace(/\s+/g,' ').trim()||nb0==='cover '+x.series||nb0===x.series+' cover'));if(sv)return{src:'series',id:sv.series};}
   const nb=norm(base).replace(/\s+/g,' ').trim(),ex=list.filter(v=>norm(v.t).replace(/\s+/g,' ').trim()===nb);
   if(ex.length===1)return ex[0];if(ex.length>1)return null;
